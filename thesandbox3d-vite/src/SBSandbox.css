@@ -13,8 +13,40 @@ body,
 .canvas-container {
   top: 0;
   left: 0;
-  width: 70vw;
+  width: 40vw;
+  width: 40dvw;
   height: 100vh;
+  height: 100dvh;
+  /*height: var(--app-h, 100dvh);*/
   z-index: 0;
   
+}
+
+h1 {
+  color: black ;
+  font-weight: bold;
+}
+
+h2 {
+  color: rgb(123, 123, 123) ;
+}
+
+.small-viewport-message {
+  animation: small-viewport-unblur 0.5s ease-out both;
+}
+
+@keyframes small-viewport-unblur {
+  from {
+    filter: blur(12px);
+  }
+
+  to {
+    filter: blur(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .small-viewport-message {
+    animation: none;
+  }
 }

@@ -28,6 +28,7 @@ import { SBRedoButton } from './UI/SBRedoButton'
 import { useCmdManagerStore } from './Core/Command/SBCommandManagerStore'
 import { SBAboutCreator } from './UI/SBAboutCreator'
 import SBActorPropertyPanel from './UI/SBActorPropertyPanel'
+import { GetScreenOrientation, IsDeviceMobilePhone } from './Core/SBClientDevice'
 
 type SaveFilePickerWindow = Window & 
 {
@@ -69,7 +70,7 @@ export default function Sandbox()
         }
     }
 
-    
+    //const [screenDim, setScreenDim] = useState({w: window.innerWidth})
 
     const de_trs = () =>
     {
@@ -243,132 +244,179 @@ export default function Sandbox()
         }
     }
 
+    /**const vv = window.visualViewport
+    const sync = () => {
+    const h = vv?.height ?? window.innerHeight
+    document.documentElement.style.setProperty('--app-h', `${h}px`)
+    
+    }
+    vv?.addEventListener('resize', sync)
+    window.addEventListener('orientationchange', sync)
+
+    const [debugflag, setDebugflag] = useState(false)
+
+    document.addEventListener('focusout', () => {
+
+        
+    // Wait for the keyboard to close, then nudge WebKit to re-measure.
+    setTimeout(() => {
+        window.scrollTo(0, 0)
+        console.log('hellobitch')
+        setDebugflag(true)
+        sync()
+    }, 150)
+    })
+    sync()**/
+    
+    const viewportTooSmallFlag =
+    GetScreenOrientation() === `portrait`
+    window.innerWidth < 380 ||                       // physically tiny viewport
+    window.innerHeight < 480 ||                       // cramped vertically (keyboard open, etc.)
+    (IsDeviceMobilePhone() && window.innerWidth < 340);            // small phone even in landscape
+
     return (
-        <div className='flex h-screen w-screen overflow-hidden'>
-
-            <SBDraggableOutliner initialWidth={500} minWidth={240} maxWidth={600}>
-                {/* Scene Graph */}
-                <h1 className={`justify-start pl-3 
-                    text-base border-b border-[var(--color-default-grey)]`}>
-                    Scene
-                </h1>
-
-                {gWorld.threeScene ? Array.from(gWorld.actors.entries()).map((child)=>
-                (
-                    <SBSceneGraphNode actor={child[1]} 
-                    key={child[0]}
-                    onSelect={(obj)=>
-                    {
-                        setSelectedActor(obj)
-                    }}
-                    onHover={(obj)=>
-                    {
-                        setHoveredActor(obj)
-                    }} 
-                    />
-                )) : (<></>)}
-            </SBDraggableOutliner>
-            
-
-            <main className="canvas-container relative bg-slate-900/40 flex-1">
-                {/* Canvas component for the 3D world */}
-                <Canvas camera = {{ fov: 50, position: [2.14, 1.27, 1.78] }}
-                    onPointerMissed={(e) => 
-                    {
-                        if(e.type === 'click')
-                        {
-                            if(selectedActor)
-                            {
-                                // Deselect when clicking on the canvas background
-                                setSelectedActor(null)
-                            }
-                        }
-                        
-                    }}>
-
-                        {/* 
-                            Preset options: 'city', 'night', 'park', 'studio', 'sunset', 'dawn', 
-                            'forest', 'apartment', 'warehouse'
-                            - background: Renders the skybox in the 3D background
-                        */}
-                    <Environment preset="apartment" background/>
-                    <ambientLight intensity= { Math.PI / 2 } />
-
-                    <Grid
-                        position={[0, -0.01, 0]}      // Slightly below origin to prevent z-fighting
-                        args={[10.5, 10.5]}           // Plane dimensions
-                        cellSize={0.4}                // Primary cell size
-                        cellThickness={1}             // Primary line thickness
-                        cellColor="#64748b"           // Color of main grid lines
-                        sectionSize={4.0}             // Major section line spacing
-                        sectionThickness={1.2}        // Major section line thickness
-                        sectionColor={GetTailwindColor(`--color-default-white`)} // Color of major section lines
-                        fadeDistance={50}             // How far the grid extends before fading out
-                        fadeStrength={1}              // Fadeout dropoff strength
-                        infiniteGrid                  // Extends grid endlessly
-                    />
-
-                    <Suspense fallback={<Loader/>}>
-                        <HTMLSBWorldDrawer 
-                        enablePivotCtrls={true}/>
-                    </Suspense>
-
-                    <OrbitControls ref={orbitalCameraCtrlRefCallback}
-                    onStart= {() =>
-                    {
-                        setOrbitalCameraRotatingFlag(true)
-                    }}
-                    onEnd= {() =>
-                    {
-                        setOrbitalCameraRotatingFlag(false)
-                    }}/>
-                </Canvas>
-
-                <SBAboutCreator />
-
-                {/* UI components */}
-                <div className="absolute top-4 left-4 flex items-center gap-2 text-white font-mono 
-                text-xs bg-none p-2 rounded">
-                    <SBLoadButton
-                        className="bg-slate-800/60"
-                        onClick={handleLoad}
-                    />
-                    <SBSaveButton 
-                        className="bg-slate-800/60" 
-                        onClick={() => { void handleSave() }} 
-                    />
-                    <SBUndoButton
-                        className="bg-slate-800/60"
-                        onClick={() => 
-                        {
-                            cmdManager.Undo()
-                        }}
-                    />
-
-                    <SBRedoButton
-                        className="bg-slate-800/60"
-                        onClick={() => 
-                        {
-                            cmdManager.Redo()
-                        }}
-                    />
-
-                   {/**<p className="whitespace-pre-wrap">
-                        {updateTetmatString()}
-                    </p>
-
-                    <p className="whitespace-pre-wrap">
-                        {de_trs()}
-                    </p>**/}
+        <div className={`flex h-dvh w-dvw overflow-hidden bg-gray-100 
+        ${viewportTooSmallFlag ? "items-center justify-center" : ""}`}>
+            {viewportTooSmallFlag ? 
+            (
+                <div className="small-viewport-message">
+                    <h1>Screen too small</h1>
+                    <h2>Try using a computer or landscape on your phone.</h2>
                 </div>
+            ) : 
+            (
+                <>
+                    <SBDraggableOutliner>
+
+                        {/*debugflag ? <p>hi</p> : <></>*/}
                     
-                
-                <SBActorPropertyPanel />
+                        {/* Scene Graph */}
+                        <h1 className={`justify-start 
+                            text-base text-(--color-default-darker-white)!`}>
+                            Scene
+                        </h1>
+
+                        <div className='relative h-1 w-full bg-(--color-default-grey)'/>
+
+                        <div className='pt-2 min-h-0 flex-1 overflow-auto'>
+                            {gWorld.threeScene ? Array.from(gWorld.actors.entries()).map((child)=>
+                            (
+                                <SBSceneGraphNode actor={child[1]} 
+                                key={child[0]}
+                                onSelect={(obj)=>
+                                {
+                                    setSelectedActor(obj)
+                                }}
+                                onHover={(obj)=>
+                                {
+                                    setHoveredActor(obj)
+                                }} 
+                                />
+                            )) : (<></>)}
+                        </div>
+                    
+                    </SBDraggableOutliner>
                 
 
-            </main>
+                    <main className="select-none canvas-container relative bg-slate-900/40 flex-1">
+                        {/* Canvas component for the 3D world */}
+                        <Canvas camera = {{ fov: 50, position: [2.14, 1.27, 1.78] }}
+                            onPointerMissed={(e) => 
+                            {
+                                if(e.type === 'click')
+                                {
+                                    if(selectedActor)
+                                    {
+                                        // Deselect when clicking on the canvas background
+                                        setSelectedActor(null)
+                                    }
+                                }
+                                
+                            }}>
 
-            
-        </div>            
+                                {/* 
+                                    Preset options: 'city', 'night', 'park', 'studio', 'sunset', 'dawn', 
+                                    'forest', 'apartment', 'warehouse'
+                                    - background: Renders the skybox in the 3D background
+                                */}
+                            <Environment preset="apartment" background/>
+                            <ambientLight intensity= { Math.PI / 2 } />
+
+                            <Grid
+                                position={[0, -0.01, 0]}      // Slightly below origin to prevent z-fighting
+                                args={[10.5, 10.5]}           // Plane dimensions
+                                cellSize={0.4}                // Primary cell size
+                                cellThickness={1}             // Primary line thickness
+                                cellColor="#64748b"           // Color of main grid lines
+                                sectionSize={4.0}             // Major section line spacing
+                                sectionThickness={1.2}        // Major section line thickness
+                                sectionColor={GetTailwindColor(`--color-default-white`)} // Color of major section lines
+                                fadeDistance={50}             // How far the grid extends before fading out
+                                fadeStrength={1}              // Fadeout dropoff strength
+                                infiniteGrid                  // Extends grid endlessly
+                            />
+
+                            <Suspense fallback={<Loader/>}>
+                                <HTMLSBWorldDrawer 
+                                enablePivotCtrls={true}/>
+                            </Suspense>
+
+                            <OrbitControls ref={orbitalCameraCtrlRefCallback}
+                            onStart= {() =>
+                            {
+                                setOrbitalCameraRotatingFlag(true)
+                            }}
+                            onEnd= {() =>
+                            {
+                                setOrbitalCameraRotatingFlag(false)
+                            }}/>
+                        </Canvas>
+
+                        <SBAboutCreator />
+
+                        {/* UI components */}
+                        <div className="absolute top-4 left-4 flex items-center gap-2 text-white font-mono 
+                        text-xs bg-none p-2 rounded">
+                            <SBLoadButton
+                                className="bg-slate-800/60"
+                                onClick={handleLoad}
+                            />
+                            <SBSaveButton 
+                                className="bg-slate-800/60" 
+                                onClick={() => { void handleSave() }} 
+                            />
+                            <SBUndoButton
+                                className="bg-slate-800/60"
+                                onClick={() => 
+                                {
+                                    cmdManager.Undo()
+                                }}
+                            />
+
+                            <SBRedoButton
+                                className="bg-slate-800/60"
+                                onClick={() => 
+                                {
+                                    cmdManager.Redo()
+                                }}
+                            />
+
+                        {/**<p className="whitespace-pre-wrap">
+                                {updateTetmatString()}
+                            </p>
+
+                            <p className="whitespace-pre-wrap">
+                                {de_trs()}
+                            </p>**/}
+                        </div>
+                            
+                        
+                        <SBActorPropertyPanel />
+                        
+
+                    </main>
+            </>  
+            )}
+        </div>   
     )
 }

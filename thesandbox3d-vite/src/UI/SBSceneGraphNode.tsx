@@ -68,25 +68,26 @@ export function SBSceneGraphNode({ actor, onSelect, onHover }: SBSceneGraphNodeP
         onClick={() => onSelect(actor)}
         onMouseEnter={() => onHover(actor)}
         onMouseLeave={() => onHover(null)}
-        className={`flex items-center justify-between px-2 py-1 rounded text-xs cursor-pointer
-          w-fit gap-4 ${
+        className={`relative flex w-full min-w-0 flex-nowrap items-center overflow-hidden px-2 py-1
+          rounded text-xs cursor-pointer
+           ${
           isSelected ? 'bg-sky-600 text-white' : 'hover:bg-slate-800 text-slate-300'
         }`}
       >
-        <div className="flex items-center space-x-1.5">
+        <div className="flex min-w-0 flex-1 items-center space-x-1.5 overflow-hidden">
           {hasChildren && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 setIsOpen(!isOpen);
               }}
-              className="w-3 text-slate-400 hover:text-white"
+              className="w-3 shrink-0 text-slate-400 hover:text-white"
             >
               {isOpen ? '▼' : '▶'}
             </button>
           )}
           <span ref={nodeNameSpanRef}
-                className={`truncate whitespace-nowrap`}
+                className="min-w-0 flex-1 truncate whitespace-nowrap"
                 onClick={(e)=>
                 {
                   //e.stopPropagation();
@@ -106,11 +107,12 @@ export function SBSceneGraphNode({ actor, onSelect, onHover }: SBSceneGraphNodeP
                   {actorObj3d.name}
           </span>
         </div>
-        <span className="pl-3 text-[10px] opacity-50 uppercase">
-          {actor.type}
-        </span>
 
-        <div className='gap-3'>
+        <div className="z-20 flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap pl-1">
+          <span className="pr-4 text-[10px] opacity-50 uppercase">
+            {actor.type}
+          </span>
+
           {/* Deletion button */}
           <button
             className={`opacity-30 inline-flex size-3 shrink-0 items-center justify-center rounded-xs text-white transition-colors 
@@ -158,7 +160,8 @@ export function SBSceneGraphNode({ actor, onSelect, onHover }: SBSceneGraphNodeP
             
           </button>
         </div>
-        
+
+
       </div>
 
       

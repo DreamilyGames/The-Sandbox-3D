@@ -24,8 +24,8 @@
 
 .sb-about-trigger {
     position: absolute;
-    left: max(var(--sb-about-space-4), env(safe-area-inset-left));
-    bottom: max(var(--sb-about-space-4), env(safe-area-inset-bottom));
+    left: var(--sb-about-space-4);
+    bottom: var(--sb-about-space-4);
     z-index: 20;
     display: inline-flex;
     align-items: center;

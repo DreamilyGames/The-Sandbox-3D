@@ -7,12 +7,18 @@ import { SBSlider } from './SBSlider';
 import './SBActorPropertyPanel.css'
 import '../Core/SBCSSUtils'
 import { GetSpacing } from '../Core/SBCSSUtils';
+import { Clamp } from '../Maths/SBBasicMaths';
+import { useDraggableOutlinerStateStore } from './SBDraggableContainerStore';
 
 export default function SBActorPropertyPanel()
 {
     const [isResizing, setIsResizing] = useState(false);
+
     const mouseDownPosition = useRef<THREE.Vector2>(new THREE.Vector2())
     const mouseDownDeltaPosition = useRef<THREE.Vector2>(new THREE.Vector2())
+    const touchStartPosition = useRef<THREE.Vector2>(new THREE.Vector2())
+    const touchDeltaPosition = useRef<THREE.Vector2>(new THREE.Vector2())
+
     const panelSizeInPx = { w: GetSpacing() * 90, h: 9/10 * window.innerHeight }
     const [statePosition, setStatePosition] = useState(
         {x:window.innerWidth, y:(window.innerHeight - panelSizeInPx.h)/2
@@ -22,6 +28,11 @@ export default function SBActorPropertyPanel()
     const panelTranslateHideDefault = 0
     const [panelTranslateShow, setPanelTranslateShow] = useState(panelTranslateShowDefault)
     const [panelTranslateHide, setPanelTranslateHide] = useState(panelTranslateHideDefault)
+
+    const safeBufferInset = 5 * GetSpacing()
+    const outlinerWidth = useDraggableOutlinerStateStore((state)=>state.outlinerWidth)
+    const outlinerDragCallbackFunc = useDraggableOutlinerStateStore((state)=>state.outlinerDragEventFunc)
+    const setOutlinerDragCallback = useDraggableOutlinerStateStore((state)=>state.setOutlinerDragEventFunc)
 
     const selectedActor = useSelectActorStore((state) => state.selectedActor)
 
@@ -33,7 +44,20 @@ export default function SBActorPropertyPanel()
         },
         []
       );
-    
+
+       // Touch start handler
+      const handleTouchStart = useCallback(
+        (e: TouchEvent) => 
+        {
+            if(e.touches.length > 0)
+            {
+                touchStartPosition.current.set(e.touches[0].clientX, e.touches[0].clientY)
+            }
+                
+        },
+        []
+      );
+
       // Mouse move handler during drag
       const handleMouseMove = useCallback(
         (e: MouseEvent) => {
@@ -43,15 +67,42 @@ export default function SBActorPropertyPanel()
           mouseDownDeltaPosition.current.set(e.clientX - mouseDownPosition.current.x, 
             e.clientY - mouseDownPosition.current.y)
 
+            handleMove({x: mouseDownDeltaPosition.current.x, y: mouseDownDeltaPosition.current.y})
+
+        },
+        [isResizing]
+      );
+
+      // Touch move handler during drag
+      const handleTouchMove = useCallback(
+        (e: TouchEvent) => {
+          if (!isResizing || e.touches.length <= 0) return;
+    
+          // Calculate Delta
+          touchDeltaPosition.current.set(e.touches[0].clientX - touchStartPosition.current.x, 
+            e.touches[0].clientY - touchStartPosition.current.y)
+
+            handleMove({x: touchDeltaPosition.current.x, y: touchDeltaPosition.current.y})
+
+        },
+        [isResizing]
+      );
+    
+      // Move handler during drag
+      const handleMove = useCallback(
+        (delta: {x:number, y:number}) => {
+
+            const newPos = {x: Clamp(statePosition.x + delta.x, 
+                outlinerWidth + panelTranslateShowDefault - panelSizeInPx.w + safeBufferInset,
+                 window.innerWidth - safeBufferInset + panelTranslateShowDefault),
+                            y: Clamp(statePosition.y + delta.y, 0, window.innerHeight - safeBufferInset)}
             
           // Apply
-          setStatePosition({x: statePosition.x + mouseDownDeltaPosition.current.x,
-                            y: statePosition.y + mouseDownDeltaPosition.current.y
-            })
+          setStatePosition(newPos)
 
             if(selectedActor)
             {
-                setPanelTranslateHide(panelTranslateHide - mouseDownDeltaPosition.current.x)
+                setPanelTranslateHide(Math.max(panelTranslateHide - delta.x, 0))
             }
             //
 
@@ -63,6 +114,43 @@ export default function SBActorPropertyPanel()
       const handleMouseUp = useCallback(() => {
         setIsResizing(false);
       }, []);
+
+      // Touch end handler
+      const handleTouchEnd = useCallback(() => {
+        setIsResizing(false);
+      }, []);
+
+      const outlinerDragCallback = useCallback((w: number)=>
+      {
+            const newX = w + panelTranslateShowDefault - panelSizeInPx.w + safeBufferInset
+            if(newX > statePosition.x)
+            {
+                handleMove({x: newX - statePosition.x, y: 0})
+                console.log(`${newX-statePosition.x}`)
+            }
+      },[])
+
+      useMemo(()=> setOutlinerDragCallback(outlinerDragCallback), [outlinerDragCallbackFunc])
+
+        useEffect(() => 
+        {       
+            
+                
+
+                const unsubscribe = useDraggableOutlinerStateStore.subscribe(
+                    (state) => state.outlinerWidth,
+                    (width) => 
+                    {
+                        const newX = width + panelTranslateShowDefault - panelSizeInPx.w + safeBufferInset
+                        if(newX > statePosition.x)
+                        {
+                            //handleMove({x: newX - statePosition.x, y: 0})
+                        }
+                    }
+                    )
+                return () => unsubscribe() // Cleanup subscription on unmount
+            
+        }, [outlinerWidth])
     
       // Global event listeners attached during dragging
       useEffect(() => {
@@ -70,6 +158,10 @@ export default function SBActorPropertyPanel()
           window.addEventListener('mousedown', handleMouseDown)
           window.addEventListener('mousemove', handleMouseMove);
           window.addEventListener('mouseup', handleMouseUp);
+
+          window.addEventListener('touchstart', handleTouchStart)
+          window.addEventListener('touchmove', handleTouchMove)
+          window.addEventListener('touchend', handleTouchEnd)
           
           // Prevent pointer interaction/hover artifacts on 3D canvas while resizing
           document.body.style.cursor = 'pointer';
@@ -83,10 +175,17 @@ export default function SBActorPropertyPanel()
           window.removeEventListener('mousedown', handleMouseDown)
           window.removeEventListener('mousemove', handleMouseMove);
           window.removeEventListener('mouseup', handleMouseUp);
+
+          window.removeEventListener('touchstart', handleTouchStart)
+          window.removeEventListener('touchmove', handleTouchMove)
+          window.removeEventListener('touchend', handleTouchEnd)
+
           document.body.style.cursor = '';
           document.body.style.userSelect = '';
         };
-      }, [isResizing, handleMouseDown, handleMouseMove, handleMouseUp]);
+      }, [isResizing, handleMouseDown, handleMouseMove, handleMouseUp,
+        handleTouchStart, handleTouchMove, handleTouchEnd
+      ]);
 
 
     const [isOpen, setIsOpen] = useState(false)
@@ -118,7 +217,7 @@ export default function SBActorPropertyPanel()
         '--translation-show': `${panelTranslateShow}px`,
         '--translation-hide': `${panelTranslateHide}px`,
         '--panel-width': `${panelSizeInPx.w}px`}}
-        className={`absolute p-4 overflow-y-auto
+        className={`absolute overflow-y-auto
         bg-[var(--color-default-black)] backdrop-blur-md opacity-90 border-4 
         border-[var(--color-default-grey)] flex flex-col justify-start
         border-opacity-100 rounded-xl transition-transform ease-in-out
@@ -127,9 +226,13 @@ export default function SBActorPropertyPanel()
 
             <div 
             onMouseDown={() => setIsResizing(true)}
-            className={`-mt-4 -ml-4 -mr-4 flex-none h-5 bg-slate-800 opacity-80`} />
+            onTouchStart={() => setIsResizing(true)}
+            style={{'touchAction': `none`}}
+            className={`sticky top-0 -ml-4 -mr-4 flex-none h-5 bg-slate-800 opacity-80`} />
 
-            <div className="pl-0">
+            <p>{statePosition.x}, {statePosition.y}. {outlinerWidth}</p>
+
+            <div className="relative w-full p-2">
                 {/* Node Row */}
                 <div
                 onClick={() => setIsOpen(!isOpen)}
