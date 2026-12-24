@@ -14,13 +14,29 @@ export namespace SBActorFactory
     {
         const type = obj.type
         const lowercaseType = type.toLowerCase()
+        
         if(lowercaseType === "object3d")
         {
             return new SBActor(obj)
         }
         else if(lowercaseType === "mesh")
         {
-            return new SBMesh(obj)
+            const mesh = new SBMesh(obj)
+            const meshObj = obj as THREE.Mesh
+            //having a non-empty uuid means that the actor's has successfully initialized.
+            if(mesh.uuid !== '')
+            {
+                if(Array.isArray(meshObj.material))
+                {
+                    mesh.materials = meshObj.material
+                } 
+                else
+                {
+                    mesh.materials = [meshObj.material]
+                }
+            }
+
+            return mesh
         }
         return null
     }

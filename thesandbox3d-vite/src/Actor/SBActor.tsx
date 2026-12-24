@@ -11,6 +11,7 @@ export interface ISBActor
     parent: ISBActor | null
     childrenThreeGrp: THREE.Group | null
     childrenThreePivotGrp: THREE.Group | null
+    materials: THREE.Material[] | null
     //DO NOT MODIFY the 'hidden' flag directly!
     useHiddenStore: any
 
@@ -29,6 +30,7 @@ export class SBActor implements ISBActor
     parent: ISBActor | null = null
     childrenThreeGrp: THREE.Group | null = null
     childrenThreePivotGrp: THREE.Group | null = null
+    materials: THREE.Material[] | null = null
 
     useHiddenStore = create<{hidden: boolean, setHidden: (flag:boolean)=>void}>()(
         persist(
@@ -109,7 +111,7 @@ export class SBActor implements ISBActor
     {
         if(this.object && this.childrenThreeGrp)
         {
-            if(this.object.name === "wheel_lrchild_79")
+            /**if(this.object.name === "wheel_lrchild_79")
             {
                 const strr = (mat: THREE.Matrix4) =>
                 {
@@ -131,7 +133,7 @@ export class SBActor implements ISBActor
 
                 console.log(strr(this.object.matrix))
                 console.log(strr(this.object.matrixWorld))
-            }
+            }**/
             
             
 

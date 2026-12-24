@@ -13,7 +13,8 @@ export type MaterialControlGroup =
   | 'undefined';
 
 /** Normalized schema item consumed by dynamic UI components */
-export interface MaterialFieldSchema {
+export interface MaterialFieldSchema 
+{
   key: string;
   label: string;
   type: MaterialControlGroup;
@@ -23,6 +24,12 @@ export interface MaterialFieldSchema {
   step?: number;
   options?: { label: string; value: any }[];
   isUniform?: boolean;
+}
+
+export interface SBMaterials
+{
+  
+  materials: MaterialFieldSchema[];
 }
 
 /** Properties to ignore during top-level material reflection */
@@ -208,23 +215,34 @@ export function updateMaterialProperty(
 ) {
   const mat = Array.isArray(material) ? material[0] : material;
 
-  if (field.isUniform && 'uniforms' in mat) {
+  if (field.isUniform && 'uniforms' in mat) 
+  {
     const u = (mat as THREE.ShaderMaterial).uniforms[field.key];
-    if (u) {
-      if (field.type === 'color' && u.value instanceof THREE.Color) {
+    if (u) 
+    {
+      if (field.type === 'color' && u.value instanceof THREE.Color) 
+      {
         u.value.set(newValue);
-      } else {
+      } 
+      else 
+      {
         u.value = newValue;
       }
     }
-  } else {
-    if (field.type === 'color' && (mat as any)[field.key] instanceof THREE.Color) {
+  } 
+  else 
+  {
+    if (field.type === 'color' && (mat as any)[field.key] instanceof THREE.Color) 
+    {
       (mat as any)[field.key].set(newValue);
-    } else {
+    } 
+    else 
+    {
       (mat as any)[field.key] = newValue;
     }
 
-    if (field.key === 'opacity') {
+    if (field.key === 'opacity') 
+    {
       mat.transparent = newValue < 1;
     }
   }

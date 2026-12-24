@@ -16,47 +16,63 @@ export function SBDraggableOutliner({
   const setOutlinerWidth = useDraggableOutlinerStateStore((state) => state.setOutlinerWidth)
   const outlinerDragEventFunc = useDraggableOutlinerStateStore((state) => state.outlinerDragEventFunc)
   const minWidth = 110
+  const [lastOutlinerWidth, setLastOutlinerWidth] = useState(outlinerWidth)
 
-  useMemo(() => window.addEventListener('orientationchange', ()=>
+  useEffect(() => 
   {
-      setOutlinerWidth(window.innerWidth / 2.5);
-  }), [])
+      const handleWindowResize = () =>
+      {
+          setOutlinerWidth(window.innerWidth / 2.50)
+      }
+      
+      window.addEventListener('resize', handleWindowResize)
+      window.addEventListener('orientationchange', handleWindowResize)
 
-  //const [sidebarWidth, setSidebarWidth] = useState(outlinerWidth);
+      return () => 
+      {
+        window.removeEventListener('resize', handleWindowResize)
+        window.removeEventListener('orientationchange', handleWindowResize)
+      }
+  }, [])
+
+  
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
 
+  
+
   const handleMove = useCallback(
-    (clientX: number) =>
+    (clientX: number, clientY: number) =>
     {
       if (!isResizing) return;
       // Calculate new width relative to viewport screen position
       let newWidth = clientX < minWidth ? minWidth : clientX;
 
-      setOutlinerWidth(newWidth)
+      setOutlinerWidth(newWidth);
       if(outlinerDragEventFunc)
       {
-          outlinerDragEventFunc(newWidth)
+          outlinerDragEventFunc(newWidth - lastOutlinerWidth, clientY)
+          setLastOutlinerWidth(newWidth)
       }
     }, 
-    [isResizing, minWidth]
+    [isResizing, minWidth, outlinerDragEventFunc]
   )
 
   // Mouse move handler during drag
   const handleMouseMove = useCallback(
     (e: MouseEvent) => {
-      handleMove(e.clientX)
+      handleMove(e.clientX, e.clientY)
     },
-    [isResizing]
+    [isResizing, outlinerDragEventFunc]
   );
 
   // Touch move handler during drag
   const handleTouchMove = useCallback(
     (e: TouchEvent) => {
       if(e.touches.length > 0)
-        handleMove(e.touches[0].clientX)
+        handleMove(e.touches[0].clientX, e.touches[0].clientY)
     },
-    [isResizing]
+    [isResizing, outlinerDragEventFunc]
   );
 
   // Mouse release handler
@@ -117,8 +133,16 @@ export function SBDraggableOutliner({
         - Hover highlight effect
       */}
       <div
-      onMouseDown={() => setIsResizing(true)}
-      onTouchStart={() => setIsResizing(true)}
+      onMouseDown={(e) => 
+      {
+        setLastOutlinerWidth(outlinerWidth)
+        setIsResizing(true)
+      }}
+      onTouchStart={(e) => 
+      {
+        setLastOutlinerWidth(outlinerWidth)
+        setIsResizing(true)
+      }}
       className={`absolute top-0 -right-0 w-7 translate-x-1/2 h-full 
         z-40 flex items-center justify-center bg-none`
         }

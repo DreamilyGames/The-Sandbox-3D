@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelectActorStore } from "../World/SBWorld";
-import { inspectMaterialSchema, updateMaterialProperty } from '../Renderer/Material/SBMaterialProperties';
+import { inspectMaterialSchema } from '../Renderer/Material/SBMaterialProperties';
+import { SBMaterialPropertyChangeCommand } from '../Core/Command/Commands/SBMaterialPropertyChangeCommand';
 import { SBColorPicker } from './SBColorPicker';
 import { SBSlider } from './SBSlider';
 import './SBActorPropertyPanel.css'
@@ -9,6 +10,7 @@ import '../Core/SBCSSUtils'
 import { GetSpacing } from '../Core/SBCSSUtils';
 import { Clamp } from '../Maths/SBBasicMaths';
 import { useDraggableOutlinerStateStore } from './SBDraggableContainerStore';
+import { useCmdManagerStore } from '../Core/Command/SBCommandManagerStore';
 
 export default function SBActorPropertyPanel()
 {
@@ -19,11 +21,24 @@ export default function SBActorPropertyPanel()
     const touchStartPosition = useRef<THREE.Vector2>(new THREE.Vector2())
     const touchDeltaPosition = useRef<THREE.Vector2>(new THREE.Vector2())
 
-    const panelSizeInPx = { w: GetSpacing() * 90, h: 9/10 * window.innerHeight }
+    const [panelSizeInPx, setPanelSizeInPx] = useState({ w: GetSpacing() * 90, h: 9/10 * window.innerHeight })
     const [statePosition, setStatePosition] = useState(
         {x:window.innerWidth, y:(window.innerHeight - panelSizeInPx.h)/2
         }
     )
+
+    useEffect(() => 
+    {
+        const handleWindowResize = () =>
+        {
+            setPanelSizeInPx({ w: GetSpacing() * 90, h: 9/10 * window.innerHeight })
+            setStatePosition({x:window.innerWidth, y:(window.innerHeight - panelSizeInPx.h)/2})
+        }
+        
+        window.addEventListener('resize', handleWindowResize)
+        return () => window.removeEventListener('resize', handleWindowResize)
+    }, [])
+
     const panelTranslateShowDefault = GetSpacing() * 115
     const panelTranslateHideDefault = 0
     const [panelTranslateShow, setPanelTranslateShow] = useState(panelTranslateShowDefault)
@@ -31,10 +46,11 @@ export default function SBActorPropertyPanel()
 
     const safeBufferInset = 5 * GetSpacing()
     const outlinerWidth = useDraggableOutlinerStateStore((state)=>state.outlinerWidth)
-    const outlinerDragCallbackFunc = useDraggableOutlinerStateStore((state)=>state.outlinerDragEventFunc)
     const setOutlinerDragCallback = useDraggableOutlinerStateStore((state)=>state.setOutlinerDragEventFunc)
 
     const selectedActor = useSelectActorStore((state) => state.selectedActor)
+
+    const cmdManager = useCmdManagerStore((state) => state.commandManager)
 
     // Mouse down handler
       const handleMouseDown = useCallback(
@@ -69,6 +85,7 @@ export default function SBActorPropertyPanel()
 
             handleMove({x: mouseDownDeltaPosition.current.x, y: mouseDownDeltaPosition.current.y})
 
+            mouseDownPosition.current.set(e.clientX, e.clientY)
         },
         [isResizing]
       );
@@ -84,31 +101,31 @@ export default function SBActorPropertyPanel()
 
             handleMove({x: touchDeltaPosition.current.x, y: touchDeltaPosition.current.y})
 
+            touchStartPosition.current.set(e.touches[0].clientX, e.touches[0].clientY)
         },
         [isResizing]
       );
     
       // Move handler during drag
-      const handleMove = useCallback(
-        (delta: {x:number, y:number}) => {
-
-            const newPos = {x: Clamp(statePosition.x + delta.x, 
-                outlinerWidth + panelTranslateShowDefault - panelSizeInPx.w + safeBufferInset,
-                 window.innerWidth - safeBufferInset + panelTranslateShowDefault),
-                            y: Clamp(statePosition.y + delta.y, 0, window.innerHeight - safeBufferInset)}
-            
+      const handleMove = //useCallback(
+        (delta: {x:number, y:number}) => 
+    {
           // Apply
-          setStatePosition(newPos)
+          setStatePosition((position) =>
+            ({
+                x: Clamp(position.x + delta.x,
+                    outlinerWidth + panelTranslateShowDefault - panelSizeInPx.w + safeBufferInset,
+                    window.innerWidth - safeBufferInset + panelTranslateShowDefault),
+                y: Clamp(position.y + delta.y, 0, window.innerHeight - safeBufferInset)
+            }))
 
             if(selectedActor)
             {
-                setPanelTranslateHide(Math.max(panelTranslateHide - delta.x, 0))
+                setPanelTranslateHide((translation) => Math.max(translation - delta.x, 0))
             }
-            //
-
-        },
-        [isResizing]
-      );
+        }//,
+        //[isResizing]
+      //);
     
       // Mouse release handler
       const handleMouseUp = useCallback(() => {
@@ -120,37 +137,19 @@ export default function SBActorPropertyPanel()
         setIsResizing(false);
       }, []);
 
-      const outlinerDragCallback = useCallback((w: number)=>
-      {
-            const newX = w + panelTranslateShowDefault - panelSizeInPx.w + safeBufferInset
-            if(newX > statePosition.x)
-            {
-                handleMove({x: newX - statePosition.x, y: 0})
-                console.log(`${newX-statePosition.x}`)
-            }
-      },[])
-
-      useMemo(()=> setOutlinerDragCallback(outlinerDragCallback), [outlinerDragCallbackFunc])
+      //const outlinerOldWidth = useRef(outlinerWidth);
+      const handleOutlinerDrag = useCallback((deltaX:number, deltaY:number) =>
+        {
+            if(outlinerWidth > statePosition.x - panelTranslateShowDefault 
+                + panelSizeInPx.w - safeBufferInset)
+                handleMove({x: deltaX, y: 0})
+        },[handleMove])
 
         useEffect(() => 
         {       
-            
-                
-
-                const unsubscribe = useDraggableOutlinerStateStore.subscribe(
-                    (state) => state.outlinerWidth,
-                    (width) => 
-                    {
-                        const newX = width + panelTranslateShowDefault - panelSizeInPx.w + safeBufferInset
-                        if(newX > statePosition.x)
-                        {
-                            //handleMove({x: newX - statePosition.x, y: 0})
-                        }
-                    }
-                    )
-                return () => unsubscribe() // Cleanup subscription on unmount
-            
-        }, [outlinerWidth])
+            setOutlinerDragCallback(handleOutlinerDrag)
+            return () => setOutlinerDragCallback(null)
+        }, [handleOutlinerDrag, setOutlinerDragCallback])
     
       // Global event listeners attached during dragging
       useEffect(() => {
@@ -197,14 +196,6 @@ export default function SBActorPropertyPanel()
                 : []
         }, [selectedActor])
 
-    useMemo(()=>
-    {
-        if(!selectedActor)
-        {
-            
-        }
-    }, [selectedActor])
-
     return (
           
         <div 
@@ -224,15 +215,20 @@ export default function SBActorPropertyPanel()
         duration-100 ${selectedActor ? ' -translate-x-(--translation-show)' : 
         ' translate-x-(--translation-hide)'}`}>
 
-            <div 
+        <div 
             onMouseDown={() => setIsResizing(true)}
             onTouchStart={() => setIsResizing(true)}
             style={{'touchAction': `none`}}
             className={`sticky top-0 -ml-4 -mr-4 flex-none h-5 bg-slate-800 opacity-80`} />
 
-            <p>{statePosition.x}, {statePosition.y}. {outlinerWidth}</p>
+            {/*<p>{statePosition.x}, {statePosition.y}. {outlinerWidth}</p>*/}
 
             <div className="relative w-full p-2">
+                {(selectedActor && selectedActor.object) && (
+                    <>
+                        
+                    </>
+                )}
                 {/* Node Row */}
                 <div
                 onClick={() => setIsOpen(!isOpen)}
@@ -250,7 +246,7 @@ export default function SBActorPropertyPanel()
                     >
                         {isOpen ? '▼' : '▶'}
                     </button>
-                    <span className="truncate">Materials</span>
+                    <span className="truncate">Material</span>
                 </div>
                 </div>
             
@@ -265,8 +261,9 @@ export default function SBActorPropertyPanel()
                         defaultColor={field.value}
                         onChange={(newColor: string)=>
                         {
-                            updateMaterialProperty(
-                                (selectedActor.object as THREE.Mesh).material, field, newColor);
+                            const command = new SBMaterialPropertyChangeCommand(
+                                (selectedActor.object as THREE.Mesh).material, newColor, field);
+                            cmdManager.Execute(command)
                         }}>
                                     {field.label}
                                 </SBColorPicker>;
@@ -279,8 +276,9 @@ export default function SBActorPropertyPanel()
                             defaultValue={field.value}
                             onChange={(newValue: number) => 
                             {
-                                updateMaterialProperty(
-                                    (selectedActor.object as THREE.Mesh).material, field, newValue);
+                                const command = new SBMaterialPropertyChangeCommand(
+                                (selectedActor.object as THREE.Mesh).material, newValue, field);
+                                cmdManager.Execute(command)
                             }}
                             min={field.min}
                             max={field.max}
@@ -299,9 +297,12 @@ export default function SBActorPropertyPanel()
                                     <input
                                         type="checkbox"
                                         defaultChecked={Boolean(field.value)}
-                                        onChange={(e) => {
-                                        updateMaterialProperty(
-                                            (selectedActor.object as THREE.Mesh).material, field, e.target.checked);
+                                        onChange={(e) => 
+                                        {
+                                            const command = new SBMaterialPropertyChangeCommand(
+                                                (selectedActor.object as THREE.Mesh).material, e.target.checked, field);
+                                            
+                                            cmdManager.Execute(command)
                                         }}
                                         className="w-4 h-4 accent-sky-500 cursor-pointer rounded-lg"
                                     />
@@ -322,9 +323,12 @@ export default function SBActorPropertyPanel()
                                                 const option = field.options?.find(
                                                     ({ value }) => String(value) === e.target.value
                                                 );
-                                                if (option) {
-                                                    updateMaterialProperty(
-                                                        (selectedActor.object as THREE.Mesh).material, field, option.value);
+                                                if (option) 
+                                                {
+                                                    const command = new SBMaterialPropertyChangeCommand(
+                                                        (selectedActor.object as THREE.Mesh).material, option.value, field);
+                                                    
+                                                    cmdManager.Execute(command)
                                                 }
                                             }}
                                             className="bg-slate-800 rounded-lg text-slate-300 border border-slate-600 focus:ring-blue-500 focus:outline-none"

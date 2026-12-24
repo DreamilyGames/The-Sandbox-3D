@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 
-export type SBOutlinerDragEventType = ((width: number)=>void) | null
+export type SBOutlinerDragEventType = ((deltaX: number, deltaY: number)=>void) | null
 
 //Initialize the var ONCE, protected against Vite HMR re-evaluations
 let outlinerWidthDefault: number;
